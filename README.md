@@ -1,17 +1,18 @@
 # Aplikasi Kasir Toko Sinar Mart
 
 Aplikasi kasir desktop (Java Swing) untuk SAS Pemrograman Berbasis Teks dan Grafis, XI RPL.
-Dibuat dengan NetBeans 22 dan JDK 22. Library: Gson 2.15.0 (`lib/`) untuk JSON, MySQL Connector/J 26.7.0 (`lib/`) untuk database, JUnit 4 untuk test.
+Dibuat dengan NetBeans 22 dan JDK 22. Library yang dipakai ada di `lib/`: Gson 2.15.0 untuk JSON dan MySQL Connector/J 26.7.0 untuk database. Test pakai JUnit 4.
 
 ## Cara menjalankan
 
-- Nyalakan **MySQL di XAMPP Control Panel** (database `sinar_mart` harus sudah ada; kalau belum, import `database/sinar_mart.sql` lewat phpMyAdmin).
-  Pengaturan koneksi ada di `db.properties` (bawaan: `root` tanpa password, `localhost:3306/sinar_mart`).
-- Lewat NetBeans: buka project `AplikasiKasir`, lalu Run (F6).
-- Lewat file jar: `java -jar dist/AplikasiKasirSinarMart.jar` (folder `dist/lib` harus ikut, isinya Gson dan MySQL Connector)
-- Menjalankan unit test: klik kanan project > Test (Alt+F6).
+1. Start MySQL di XAMPP Control Panel. Database `sinar_mart` harus sudah ada. Kalau belum, import `database/sinar_mart.sql` lewat phpMyAdmin.
+   Pengaturan koneksi ada di `db.properties` (bawaannya user `root` tanpa password, `localhost:3306/sinar_mart`).
+2. Jalankan aplikasinya:
+   - dari NetBeans: buka project `AplikasiKasir`, lalu Run (F6), atau
+   - dari file jar: `java -jar dist/AplikasiKasirSinarMart.jar`. Folder `dist/lib` harus ikut karena isinya Gson dan MySQL Connector.
+3. Untuk unit test: klik kanan project > Test (Alt+F6).
 
-Data disimpan di folder `data/` (dibuat otomatis di folder tempat aplikasi dijalankan):
+Aplikasi menyimpan data di folder `data/`. Folder ini dibuat otomatis di tempat aplikasi dijalankan.
 
 | File | Isi |
 |---|---|
@@ -23,21 +24,21 @@ Data disimpan di folder `data/` (dibuat otomatis di folder tempat aplikasi dijal
 
 ### Database MySQL (server pusat / web pemilik)
 
-`LayananServer` sekarang kelas abstrak dengan dua turunan:
+`LayananServer` adalah kelas abstrak. Turunannya ada dua:
 
-- `LayananServerMySQL`: dipakai aplikasi, menulis ke database `sinar_mart` di XAMPP.
-- `LayananServerFile`: dipakai unit test, menyimpan ke file JSON supaya test tidak mengubah database asli.
+- `LayananServerMySQL` dipakai aplikasi dan menulis ke database `sinar_mart` di XAMPP.
+- `LayananServerFile` dipakai unit test. Datanya disimpan ke file JSON, jadi test tidak mengubah database asli.
 
 | Tabel | Dipakai untuk |
 |---|---|
-| `barang` | daftar barang, harga, stok (dibaca saat aplikasi dibuka, salinannya disimpan di `data/barang.json` untuk offline) |
-| `pengguna` | nama/username kasir harus terdaftar (peran `kasir` atau `pemilik`), misalnya `rina` |
+| `barang` | daftar barang, harga, stok. Dibaca saat aplikasi dibuka, lalu salinannya disimpan di `data/barang.json` untuk dipakai waktu offline |
+| `pengguna` | nama/username kasir harus terdaftar di sini dengan peran `kasir` atau `pemilik`, misalnya `rina` |
 | `shift` | buka shift = INSERT, tutup shift = `CALL sp_tutup_shift` |
-| `transaksi` | header transaksi; kolom `kunci_idempoten` (UNIQUE) mencegah transaksi dobel |
-| `detail_transaksi` | rincian barang; trigger `tg_detail_transaksi_ai` mengurangi stok di database |
+| `transaksi` | header transaksi. Kolom `kunci_idempoten` (UNIQUE) mencegah transaksi dobel |
+| `detail_transaksi` | rincian barang. Trigger `tg_detail_transaksi_ai` mengurangi stok di database |
 
-Kalau MySQL mati atau tombol **Putus Koneksi** ditekan, transaksi tetap tersimpan di `data/` dan dikirim otomatis saat tersambung lagi.
-Shift yang dibuka saat offline didaftarkan ke tabel `shift` waktu transaksinya dikirim.
+Kalau MySQL mati atau tombol Putus Koneksi ditekan, transaksi tetap tersimpan di `data/` dan dikirim otomatis begitu tersambung lagi.
+Shift yang dibuka waktu offline baru didaftarkan ke tabel `shift` saat transaksinya dikirim.
 
 ## Struktur kelas
 
@@ -59,8 +60,11 @@ src
 │   └── KasirException        pesan error aturan bisnis
 ├── Layanan
 │   ├── AntreanKirim          kirim transaksi "Menunggu kirim" ke server
-│   ├── LayananServer         simulasi server, bisa online/offline
-│   ├── PenyimpananLokal      baca/tulis JSON
+│   ├── LayananServer         server pusat (abstract), bisa online/offline
+│   │   ├── LayananServerMySQL   database sinar_mart
+│   │   └── LayananServerFile    file JSON, untuk unit test
+│   ├── KoneksiDB             baca db.properties, buka koneksi MySQL
+│   ├── PenyimpananLokal      baca/tulis data lokal
 │   ├── Json                  baca/tulis JSON (pakai Gson)
 │   └── SistemKasir           penghubung GUI dengan objek-objek di atas
 └── UI
@@ -72,17 +76,17 @@ src
 ### Interaksi antar objek
 
 - `Transaksi.tambahBarang()` memanggil `Barang.stokCukup()`, dan `Transaksi.bayar()` memanggil `Barang.kurangiStok()`.
-- `Transaksi.bayar()` memanggil `Pembayaran.proses(total)` -> `Tunai`/`NonTunai` memvalidasi sendiri (polimorfisme).
+- `Transaksi.bayar()` memanggil `Pembayaran.proses(total)`. Validasinya dikerjakan masing-masing oleh `Tunai` atau `NonTunai` (polimorfisme).
 - `Struk` dibuat dari objek `Transaksi` yang sudah lunas.
 - `Shift.catatTransaksi()` menambah rekap tunai/QRIS/transfer.
 - `AntreanKirim.kirimSemua()` memanggil `LayananServer.terimaTransaksi()`.
-- GUI hanya memanggil method `SistemKasir` / objek model, perhitungan tidak ditulis di GUI.
+- GUI cuma memanggil method `SistemKasir` atau objek model. Perhitungan tidak ditulis di GUI.
 
-### Deviasi dari model
+### Bedanya dengan model
 
-- Ditambah kelas `SistemKasir` sebagai penghubung supaya GUI tidak langsung mengatur file dan server.
-- Ditambah `DaftarShift` karena aturan 9 butuh melihat semua shift, bukan satu shift saja.
-- Server pusat memakai database MySQL `sinar_mart` (XAMPP). Tombol Putus Koneksi tetap ada untuk simulasi.
+- Ada kelas tambahan `SistemKasir` sebagai penghubung, supaya GUI tidak langsung mengurus file dan server.
+- Ada `DaftarShift`, karena aturan 9 perlu melihat semua shift, tidak cukup satu shift saja.
+- Server pusat pakai database MySQL `sinar_mart` (XAMPP). Tombol Putus Koneksi tetap ada untuk simulasi.
 - Retur (P5), pengadaan barang (P2), dan laporan pemilik (P6 bagian laporan) belum dibuat karena tidak diminta di tugas.
 
 ## Aturan bisnis yang diterapkan
@@ -99,26 +103,26 @@ src
 
 ## Offline dan kirim ulang (Bukti 1 & 2)
 
-Masalah di Bukti 2: transaksi yang sama tercatat dua kali di web pemilik dengan nomor berbeda,
-karena kasir mengirim ulang setelah respons server tidak sampai.
+Di Bukti 2, transaksi yang sama tercatat dua kali di web pemilik dengan nomor berbeda. Penyebabnya, kasir mengirim ulang setelah respons server tidak sampai.
 
-Cara aplikasi ini mencegahnya:
+Aplikasi ini mencegahnya begini:
 
-1. Waktu objek `Transaksi` dibuat, langsung dibuat **kunci unik (UUID)**. Kunci ini tidak pernah dibuat ulang.
+1. Begitu objek `Transaksi` dibuat, langsung dibuatkan kunci unik (UUID). Kunci ini tidak pernah dibuat ulang.
 2. Nomor TRX dibuat di komputer kasir saat lunas, bukan oleh server.
-3. Setelah lunas, transaksi **disimpan dulu ke file lokal** dengan status `Menunggu kirim`, baru dikirim.
-4. Kalau offline / gagal, transaksi tetap di antrean dan dicoba lagi tiap 5 detik atau lewat tombol "Kirim Ulang".
-5. Server menyimpan daftar kunci yang sudah diterima. Kalau kunci yang sama datang lagi, server menjawab `SUDAH_ADA` dan **tidak mencatat lagi**.
+3. Setelah lunas, transaksi disimpan dulu ke file lokal dengan status `Menunggu kirim`, baru dikirim.
+4. Kalau offline atau gagal kirim, transaksi tetap di antrean. Aplikasi mencoba lagi tiap 5 detik, atau bisa lewat tombol "Kirim Ulang".
+5. Server mencatat kunci yang sudah diterima. Kalau kunci yang sama datang lagi, server menjawab `SUDAH_ADA` dan tidak mencatatnya lagi.
 6. Struk dicetak dari proses bayar, bukan dari proses kirim, jadi kirim ulang tidak mencetak struk lagi. Cetak ulang dari riwayat diberi tanda `** CETAK ULANG **`.
 
-Simulasi di aplikasi:
-- Tombol **Putus Koneksi** di kanan atas -> indikator jadi OFFLINE.
-- Centang **Simulasi respons server hilang** di tab Riwayat -> data sampai di server tapi kasir menganggap gagal (persis Bukti 1). Saat dikirim ulang, server mengabaikannya dan jumlah di server tetap 1.
-- Tombol **Data Server** untuk membuktikan tidak ada transaksi dobel.
+Cara mencobanya di aplikasi:
+
+- Tekan tombol Putus Koneksi di kanan atas. Indikatornya berubah jadi OFFLINE.
+- Centang "Simulasi respons server hilang" di tab Riwayat. Data sampai di server, tapi kasir menganggap pengiriman gagal, sama seperti kejadian di Bukti 1. Waktu dikirim ulang, server mengabaikannya dan jumlah transaksi di server tetap 1.
+- Tekan tombol Data Server untuk mengecek bahwa tidak ada transaksi dobel.
 
 ## Pengujian
 
-### Unit test (JUnit 4) - 18 test, semua lulus
+### Unit test (JUnit 4): 18 test, semua lulus
 
 | No | Test | Yang diuji |
 |---|---|---|
@@ -141,7 +145,7 @@ Simulasi di aplikasi:
 | 17 | `antreanTetapAdaSetelahAplikasiDibukaUlang` | data lokal aman setelah restart |
 | 18 | `serverIngatKunciSetelahRestart` | server tetap menolak duplikat |
 
-### Uji manual (isi screenshot sendiri)
+### Uji manual (screenshot diisi sendiri)
 
 | No | Skenario | Langkah | Hasil yang diharapkan | Hasil | Bukti |
 |---|---|---|---|---|---|
@@ -161,7 +165,7 @@ Simulasi di aplikasi:
 | Bagian | Sumber | Lisensi |
 |---|---|---|
 | `Layanan/Json.java` memakai library Gson 2.15.0 | https://github.com/google/gson , panduan: https://google.github.io/gson/UserGuide.html | Apache 2.0 |
-| Cetak struk ke printer (`DialogStruk.cetakKePrinter`) pakai `JTextComponent.print()` | Tutorial Oracle "Printing Text": https://docs.oracle.com/javase/tutorial/uiswing/misc/printtext.html | dokumentasi resmi Java |
+| Cetak struk ke printer (tombol Printer di `DialogStruk`) pakai `JTextComponent.print()` | Tutorial Oracle "Printing Text": https://docs.oracle.com/javase/tutorial/uiswing/misc/printtext.html | dokumentasi resmi Java |
 | Unit test | JUnit 4.13.2 bawaan NetBeans | EPL 1.0 |
 
 ## Pembagian tugas
