@@ -53,7 +53,7 @@ class PanelShift extends PanelBackOffice {
         try {
             shift = layanan.daftarShift();
             Tampilan.isiTabel(modelShift, shift, m -> {
-                long seharusnya = Tampilan.angka(m.get("modal_awal")) + Tampilan.angka(m.get("tunai"));
+                long seharusnya = Tampilan.angka(m.get("seharusnya"));
                 boolean tutup = m.get("waktu_tutup") != null;
                 return new Object[]{m.get("kasir"), Tampilan.teks(m.get("waktu_buka")), Tampilan.teks(m.get("waktu_tutup")),
                     Tampilan.rp(m.get("modal_awal")), Tampilan.rp(m.get("tunai")), Tampilan.rp(m.get("qris")), Tampilan.rp(m.get("transfer")),

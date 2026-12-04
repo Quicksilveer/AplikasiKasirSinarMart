@@ -15,10 +15,18 @@ public class Format {
         return "Rp" + angka(nilai);
     }
 
+    /**
+     * Membaca nominal rupiah bulat. Titik ribuan, spasi, dan awalan "Rp" boleh ada;
+     * tanda minus, koma desimal, atau huruf lain ditolak dengan NumberFormatException
+     * agar "-5000" tidak diam-diam terbaca 5000 dan "12,5" tidak terbaca 125.
+     */
     public static long bacaAngka(String teks) {
-        String bersih = teks.replaceAll("[^0-9]", "");
+        String bersih = teks.trim().replaceFirst("(?i)^rp", "").replaceAll("[.\\s]", "");
         if (bersih.isEmpty()) {
             return 0;
+        }
+        if (!bersih.matches("[0-9]+")) {
+            throw new NumberFormatException("Masukkan angka bulat positif, contoh 150.000.");
         }
         return Long.parseLong(bersih);
     }

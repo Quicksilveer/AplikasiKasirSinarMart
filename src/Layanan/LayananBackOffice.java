@@ -715,14 +715,19 @@ public class LayananBackOffice {
                         idRetur, "Retur " + r.get("no_retur") + " tidak layak jual: " + r.get("alasan"));
             }
             long nilai = angka(r.get("nilai_pengembalian"));
-            if ("uang_kembali".equals(r.get("tindakan")) && nilai > 0 && r.get("diajukan_oleh") != null) {
-                Map<String, Object> shift = satu(c, "SELECT id FROM shift WHERE kasir_id = ? AND waktu_tutup IS NULL ORDER BY waktu_buka DESC LIMIT 1",
-                        r.get("diajukan_oleh"));
-                if (shift != null) {
-                    ubah(c, "INSERT INTO pengeluaran_kas (shift_id, nominal, keperluan, status, diputuskan_oleh, alasan_keputusan, created_at, updated_at)"
-                            + " VALUES (?,?,?,'disetujui',?,'Retur disetujui pemilik',NOW(),NOW())", shift.get("id"), nilai,
-                            "Uang kembali retur " + r.get("no_retur"), p.getId());
+            if ("uang_kembali".equals(r.get("tindakan")) && nilai > 0) {
+                // Uang kembali dibayar dari laci yang sedang dipakai: shift kasir pengaju jika masih buka,
+                // kalau tidak, shift kasir lain yang sedang buka. Tanpa shift buka persetujuan ditolak
+                // agar pengembalian uang tidak hilang dari catatan kas.
+                Map<String, Object> shift = satu(c, "SELECT id FROM shift WHERE waktu_tutup IS NULL"
+                        + " ORDER BY (kasir_id <=> ?) DESC, waktu_buka DESC LIMIT 1", r.get("diajukan_oleh"));
+                if (shift == null) {
+                    throw new KasirException("Tidak ada shift kasir yang sedang buka. Uang kembali harus dicatat sebagai kas keluar,"
+                            + " jadi buka shift dulu sebelum menyetujui retur ini.");
                 }
+                ubah(c, "INSERT INTO pengeluaran_kas (shift_id, nominal, keperluan, status, diputuskan_oleh, alasan_keputusan, created_at, updated_at)"
+                        + " VALUES (?,?,?,'disetujui',?,'Retur disetujui pemilik',NOW(),NOW())", shift.get("id"), nilai,
+                        "Uang kembali retur " + r.get("no_retur"), p.getId());
             }
             ubah(c, "UPDATE retur SET status = 'disetujui', layak_jual = ?, disetujui_oleh = ?, disetujui_pada = NOW(), updated_at = NOW() WHERE id = ?",
                     layakJual, p.getId(), idRetur);
@@ -751,12 +756,29 @@ public class LayananBackOffice {
 
     // ================= P6 shift, kas keluar, laporan =================
 
+    /**
+     * Daftar shift beserta uang seharusnya dan selisih yang dihitung ulang dari data terkini:
+     * seharusnya = modal + penjualan tunai - pengeluaran laci yang sudah disetujui pemilik,
+     * sama dengan rekonsiliasi di aplikasi web. Nilai selisih yang tersimpan saat tutup shift
+     * tidak ikut berubah ketika pemilik menyetujui pengeluaran belakangan.
+     */
     public List<Map<String, Object>> daftarShift() throws IOException {
+        List<Map<String, Object>> daftar = daftarShiftMentah();
+        for (Map<String, Object> m : daftar) {
+            long seharusnya = angka(m.get("modal_awal")) + angka(m.get("tunai")) - angka(m.get("pengeluaran_disetujui"));
+            m.put("seharusnya", seharusnya);
+            m.put("selisih", m.get("uang_fisik") == null ? null : angka(m.get("uang_fisik")) - seharusnya);
+        }
+        return daftar;
+    }
+
+    private List<Map<String, Object>> daftarShiftMentah() throws IOException {
         return baca(c -> baris(c, "SELECT s.id, u.nama AS kasir, s.waktu_buka, s.waktu_tutup, s.modal_awal,"
                 + " (SELECT COALESCE(SUM(total),0) FROM transaksi t WHERE t.shift_id = s.id AND t.status = 'lunas' AND t.metode_bayar = 'tunai') AS tunai,"
                 + " (SELECT COALESCE(SUM(total),0) FROM transaksi t WHERE t.shift_id = s.id AND t.status = 'lunas' AND t.metode_bayar = 'qris') AS qris,"
                 + " (SELECT COALESCE(SUM(total),0) FROM transaksi t WHERE t.shift_id = s.id AND t.status = 'lunas' AND t.metode_bayar = 'transfer') AS transfer,"
-                + " s.uang_fisik, s.selisih, s.terkunci,"
+                + " (SELECT COALESCE(SUM(nominal),0) FROM pengeluaran_kas k WHERE k.shift_id = s.id AND k.status = 'disetujui') AS pengeluaran_disetujui,"
+                + " s.uang_fisik, s.terkunci,"
                 + " (SELECT COUNT(*) FROM pengeluaran_kas k WHERE k.shift_id = s.id AND k.status = 'menunggu') AS kas_menunggu"
                 + " FROM shift s JOIN pengguna u ON u.id = s.kasir_id ORDER BY s.waktu_buka DESC LIMIT 200"));
     }
