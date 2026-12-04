@@ -33,12 +33,12 @@ public abstract class Pembayaran {
         return totalTagihan;
     }
 
-    public static Pembayaran buatDariData(String metode, long nominal, long total) {
+    public static Pembayaran buatDariData(String metode, long nominal, long total, String referensi) {
         Pembayaran p;
         if (metode.equals("Tunai")) {
             p = new Tunai(nominal);
         } else {
-            p = new NonTunai(metode, true);
+            p = new NonTunai(metode, true, referensi);
             p.nominal = nominal;
         }
         p.totalTagihan = total;

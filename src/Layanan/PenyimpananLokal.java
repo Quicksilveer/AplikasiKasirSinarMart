@@ -2,6 +2,7 @@ package Layanan;
 
 import Model.Barang;
 import Model.DetailTransaksi;
+import Model.NonTunai;
 import Model.Pembayaran;
 import Model.Shift;
 import Model.Transaksi;
@@ -105,6 +106,9 @@ public class PenyimpananLokal {
         m.put("metode", t.getPembayaran().getMetode());
         m.put("dibayar", t.getPembayaran().getNominal());
         m.put("kembali", t.getPembayaran().getKembalian());
+        if (t.getPembayaran() instanceof NonTunai nt) {
+            m.put("referensi", nt.getReferensi());
+        }
         m.put("statusKirim", t.getStatusKirim());
         m.put("jumlahCetak", t.getJumlahCetak());
         return m;
@@ -119,7 +123,8 @@ public class PenyimpananLokal {
             item.add(new DetailTransaksi((String) di.get("kode"), (String) di.get("nama"),
                     angka(di.get("harga")), (int) angka(di.get("jumlah"))));
         }
-        Pembayaran p = Pembayaran.buatDariData((String) m.get("metode"), angka(m.get("dibayar")), angka(m.get("total")));
+        Pembayaran p = Pembayaran.buatDariData((String) m.get("metode"), angka(m.get("dibayar")), angka(m.get("total")),
+                (String) m.get("referensi"));
         t.pulihkan((String) m.get("nomor"), LocalDateTime.parse((String) m.get("waktu")), p,
                 (String) m.get("statusKirim"), (int) angka(m.get("jumlahCetak")), item);
         return t;
@@ -183,6 +188,19 @@ public class PenyimpananLokal {
                         angka(m.get("uangFisik")), tutup == null ? null : LocalDateTime.parse(tutup));
                 s.setIdServer(angka(m.get("idServer")));
                 s.setTutupTerkirim(Boolean.TRUE.equals(m.get("tutupTerkirim")));
+                List<Model.PengeluaranKas> keluar = new ArrayList<>();
+                Object daftarKeluar = m.get("pengeluaran");
+                if (daftarKeluar instanceof List) {
+                    for (Object k : (List<Object>) daftarKeluar) {
+                        Map<String, Object> km = (Map<String, Object>) k;
+                        try {
+                            keluar.add(new Model.PengeluaranKas(angka(km.get("nominal")), (String) km.get("keperluan")));
+                        } catch (Model.KasirException e) {
+                            System.out.println("Pengeluaran shift dilewati: " + e.getMessage());
+                        }
+                    }
+                }
+                s.pulihkanPengeluaran(keluar);
                 hasil.add(s);
             }
         } catch (IOException | RuntimeException e) {
@@ -210,6 +228,14 @@ public class PenyimpananLokal {
             m.put("terkunci", s.isTerkunci());
             m.put("idServer", s.getIdServer());
             m.put("tutupTerkirim", s.isTutupTerkirim());
+            List<Object> keluar = new ArrayList<>();
+            for (Model.PengeluaranKas k : s.getPengeluaran()) {
+                Map<String, Object> km = new LinkedHashMap<>();
+                km.put("nominal", k.getNominal());
+                km.put("keperluan", k.getKeperluan());
+                keluar.add(km);
+            }
+            m.put("pengeluaran", keluar);
             list.add(m);
         }
         tulisFile(fileShift, Json.tulis(list));

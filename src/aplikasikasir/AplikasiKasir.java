@@ -4,7 +4,7 @@
  */
 package aplikasikasir;
 
-import UI.FormBukaShift;
+import UI.FormLogin;
 import Layanan.SistemKasir;
 import java.io.File;
 import javax.swing.SwingUtilities;
@@ -29,6 +29,6 @@ public class AplikasiKasir {
     }
 
     public static void mulai(SistemKasir sistem) {
-        new FormBukaShift(sistem).setVisible(true);
+        new FormLogin(sistem).setVisible(true);
     }
 }

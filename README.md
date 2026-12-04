@@ -87,7 +87,11 @@ src
 - Ada kelas tambahan `SistemKasir` sebagai penghubung, supaya GUI tidak langsung mengurus file dan server.
 - Ada `DaftarShift`, karena aturan 9 perlu melihat semua shift, tidak cukup satu shift saja.
 - Server pusat pakai database MySQL `sinar_mart` (XAMPP). Tombol Putus Koneksi tetap ada untuk simulasi.
-- Retur (P5), pengadaan barang (P2), dan laporan pemilik (P6 bagian laporan) belum dibuat karena tidak diminta di tugas.
+- Login multi-user (aturan 10) lewat `FormLogin`. Kasir masuk ke `FormKasir`; admin gudang, pemilik, dan pemasok masuk ke `FormBackOffice`, yang tab-nya menyesuaikan peran:
+  - Admin gudang & pemilik: Barang & Harga (P1), Stok Menipis, Pesanan (PO), Barang Masuk, Utang Dagang, Retur Pemasok & Barang Rusak (P2).
+  - Khusus pemilik: harga jual/stok minimum, verifikasi barang masuk bermasalah, Retur Pelanggan (P5), Shift & Kas Keluar, Laporan (P6).
+  - Pemasok: hanya pesanan, penerimaan, dan utang miliknya sendiri; dokumen pemasok lain ditolak "Akses Ditolak".
+- Tutup shift bisa mencatat pengeluaran tambahan dari laci; statusnya menunggu persetujuan pemilik.
 
 ## Aturan bisnis yang diterapkan
 

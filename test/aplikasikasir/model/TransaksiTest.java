@@ -102,13 +102,20 @@ public class TransaksiTest {
     public void nonTunaiBelumAdaBuktiDitolak() throws KasirException {
         Transaksi t = transaksiContoh();
         try {
-            t.bayar(new NonTunai("QRIS", false), penomoran);
+            t.bayar(new NonTunai("QRIS", false, "QRIS-REF-1"), penomoran);
             fail("harusnya ditolak");
         } catch (KasirException e) {
             assertFalse(t.isLunas());
         }
-        t.bayar(new NonTunai("QRIS", true), penomoran);
+        try {
+            t.bayar(new NonTunai("QRIS", true, " "), penomoran);
+            fail("tanpa nomor referensi harusnya ditolak");
+        } catch (KasirException e) {
+            assertFalse(t.isLunas());
+        }
+        t.bayar(new NonTunai("QRIS", true, "QRIS-REF-882914"), penomoran);
         assertTrue(t.isLunas());
+        assertEquals("QRIS-REF-882914", ((NonTunai) t.getPembayaran()).getReferensi());
     }
 
     @Test

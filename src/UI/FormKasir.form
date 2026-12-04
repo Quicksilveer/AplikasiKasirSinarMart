@@ -331,6 +331,16 @@
                         <Property name="text" type="java.lang.String" value="Sudah lunas (bukti diterima)"/>
                       </Properties>
                     </Component>
+                    <Component class="javax.swing.JLabel" name="lblReferensi">
+                      <Properties>
+                        <Property name="text" type="java.lang.String" value="No. referensi QRIS/transfer:"/>
+                      </Properties>
+                    </Component>
+                    <Component class="javax.swing.JTextField" name="txtReferensi">
+                      <Properties>
+                        <Property name="enabled" type="boolean" value="false"/>
+                      </Properties>
+                    </Component>
                     <Component class="javax.swing.JLabel" name="jLabel5">
                       <Properties>
                         <Property name="text" type="java.lang.String" value="Kembalian:"/>

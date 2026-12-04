@@ -23,6 +23,14 @@ public class FormBukaShift extends javax.swing.JFrame {
         getRootPane().setDefaultButton(btnBuka);
     }
 
+    /** Dipakai setelah kasir login: nama kasir diambil dari akun dan tidak bisa diganti. */
+    public FormBukaShift(SistemKasir sistem, String namaKasir) {
+        this(sistem);
+        txtKasir.setText(namaKasir);
+        txtKasir.setEditable(false);
+        txtModal.requestFocusInWindow();
+    }
+
     private void buka() {
         String nama = txtKasir.getText().trim();
         if (txtModal.getText().trim().isEmpty()) {

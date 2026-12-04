@@ -1,6 +1,9 @@
 package Model;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  *
@@ -23,6 +26,9 @@ public class Shift {
     private long totalQris;
     private long totalTransfer;
     private int jumlahTransaksi;
+
+    // pengeluaran tambahan yang dicatat saat tutup shift (menunggu persetujuan pemilik)
+    private final List<PengeluaranKas> pengeluaran = new ArrayList<>();
 
     public Shift(String id, String kasir, long modalAwal, LocalDateTime waktuBuka) {
         this.id = id;
@@ -62,6 +68,14 @@ public class Shift {
     }
 
     public void tutup(long uangFisik) throws KasirException {
+        tutup(uangFisik, Collections.emptyList());
+    }
+
+    /**
+     * Tutup shift dengan pengeluaran tambahan. Uang seharusnya tetap modal + tunai;
+     * pengeluaran ditampilkan terpisah dan baru mengurangi setelah disetujui pemilik.
+     */
+    public void tutup(long uangFisik, List<PengeluaranKas> daftarPengeluaran) throws KasirException {
         if (terkunci) {
             throw new KasirException("Shift ini sudah ditutup dan terkunci.");
         }
@@ -69,6 +83,8 @@ public class Shift {
             throw new KasirException("Uang fisik tidak boleh minus.");
         }
         this.uangFisik = uangFisik;
+        this.pengeluaran.clear();
+        this.pengeluaran.addAll(daftarPengeluaran);
         this.waktuTutup = LocalDateTime.now();
         this.terkunci = true;
     }
@@ -82,6 +98,28 @@ public class Shift {
         this.terkunci = terkunci;
         this.uangFisik = uangFisik;
         this.waktuTutup = waktuTutup;
+    }
+
+    public void pulihkanPengeluaran(List<PengeluaranKas> daftar) {
+        pengeluaran.clear();
+        pengeluaran.addAll(daftar);
+    }
+
+    public List<PengeluaranKas> getPengeluaran() {
+        return Collections.unmodifiableList(pengeluaran);
+    }
+
+    public long getTotalPengeluaran() {
+        long total = 0;
+        for (PengeluaranKas p : pengeluaran) {
+            total += p.getNominal();
+        }
+        return total;
+    }
+
+    /** Selisih kalau semua pengeluaran tambahan nanti disetujui pemilik. */
+    public long getSelisihSetelahPengeluaran() {
+        return uangFisik - (getUangSeharusnya() - getTotalPengeluaran());
     }
 
     public long getIdServer() {

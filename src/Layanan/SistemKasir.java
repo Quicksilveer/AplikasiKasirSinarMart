@@ -185,7 +185,11 @@ public class SistemKasir {
     }
 
     public void tutupShift(Shift shift, long uangFisik) throws KasirException {
-        shift.tutup(uangFisik);
+        tutupShift(shift, uangFisik, new ArrayList<>());
+    }
+
+    public void tutupShift(Shift shift, long uangFisik, List<Model.PengeluaranKas> pengeluaran) throws KasirException {
+        shift.tutup(uangFisik, pengeluaran);
         simpanShift();
         if (server.isOnline()) {
             antrean.kirimSemua();

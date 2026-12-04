@@ -62,7 +62,7 @@ public class LayananServerMySQL extends LayananServer {
                 }
                 long idBaru;
                 String sql = "INSERT INTO transaksi (no_transaksi, kunci_idempoten, shift_id, waktu, subtotal, diskon, total,"
-                        + " metode_bayar, nominal_bayar, kembalian, status) VALUES (?,?,?,?,?,?,?,?,?,?,'lunas')";
+                        + " metode_bayar, nominal_bayar, kembalian, referensi_bayar, status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'lunas')";
                 try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
                     ps.setString(1, (String) data.get("nomor"));
                     ps.setString(2, kunci);
@@ -74,6 +74,7 @@ public class LayananServerMySQL extends LayananServer {
                     ps.setString(8, ((String) data.get("metode")).toLowerCase());
                     ps.setLong(9, angka(data.get("dibayar")));
                     ps.setLong(10, angka(data.get("kembali")));
+                    ps.setString(11, (String) data.get("referensi"));
                     ps.executeUpdate();
                     try (ResultSet rs = ps.getGeneratedKeys()) {
                         rs.next();
@@ -334,6 +335,17 @@ public class LayananServerMySQL extends LayananServer {
                 LocalDateTime tutup = s.getWaktuTutup().isBefore(s.getWaktuBuka()) ? s.getWaktuBuka() : s.getWaktuTutup();
                 ps.setTimestamp(3, Timestamp.valueOf(tutup.withNano(0)));
                 ps.execute();
+            }
+            // pengeluaran tambahan dari laci: menunggu persetujuan pemilik (tabel pengeluaran_kas)
+            String sqlKeluar = "INSERT INTO pengeluaran_kas (shift_id, nominal, keperluan, status, created_at, updated_at)"
+                    + " VALUES (?,?,?,'menunggu',NOW(),NOW())";
+            try (PreparedStatement ps = c.prepareStatement(sqlKeluar)) {
+                for (Model.PengeluaranKas k : s.getPengeluaran()) {
+                    ps.setLong(1, s.getIdServer());
+                    ps.setLong(2, k.getNominal());
+                    ps.setString(3, k.getKeperluan() + (k.isPerluKlarifikasi() ? " [perlu klarifikasi: waktu, tujuan, persetujuan]" : ""));
+                    ps.executeUpdate();
+                }
             }
         } catch (SQLException e) {
             throw new IOException("Tutup shift gagal dikirim ke MySQL: " + e.getMessage(), e);

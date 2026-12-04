@@ -8,6 +8,7 @@ import Model.DetailTransaksi;
 import Model.Format;
 import Model.KasirException;
 import Model.NonTunai;
+import Model.PengeluaranKas;
 import Model.Pembayaran;
 import Model.Shift;
 import Model.Transaksi;
@@ -20,7 +21,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
+import javax.swing.JButton;
+import javax.swing.JPanel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
@@ -48,6 +52,17 @@ public class FormKasir extends javax.swing.JFrame {
     private List<Transaksi> riwayatTampil = new ArrayList<>();
     private final Timer timerKirim;
     private boolean siap = false;
+    // pengeluaran tambahan dari laci yang dicatat di akhir tutup shift (menunggu persetujuan pemilik)
+    private final List<PengeluaranKas> pengeluaran = new ArrayList<>();
+    private final DefaultTableModel modelPengeluaran = new DefaultTableModel(new Object[]{"No", "Nominal", "Keperluan", "Keterangan"}, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
+    private final JTable tblPengeluaran = new JTable(modelPengeluaran);
+    private final JButton btnTambahKeluar = new JButton("Tambah Pengeluaran");
+    private final JButton btnHapusKeluar = new JButton("Hapus Pengeluaran");
 
     /**
      * Creates new form FormKasir
@@ -68,6 +83,15 @@ public class FormKasir extends javax.swing.JFrame {
         txtCari.getDocument().addDocumentListener(new Ubah(this::tampilkanBarang));
         txtBayar.getDocument().addDocumentListener(new Ubah(this::hitungKembalian));
         txtUangFisik.getDocument().addDocumentListener(new Ubah(this::hitungSelisih));
+        buatPanelPengeluaran();
+        // P5: kasir mengajukan retur pelanggan (bisa beberapa barang sekaligus)
+        JButton btnRetur = new JButton("Retur Barang");
+        btnRetur.addActionListener(e -> {
+            int baris = tblRiwayat.getSelectedRow();
+            String no = baris >= 0 ? riwayatTampil.get(baris).getNomor() : null;
+            DialogRetur.tampilkan(this, shift.getKasir(), no);
+        });
+        pnlTombolRiwayat.add(btnRetur);
 
         setSize(950, 600);
         setLocationRelativeTo(null);
@@ -108,6 +132,7 @@ public class FormKasir extends javax.swing.JFrame {
         txtCari.setText("");
         txtBayar.setText("");
         chkLunas.setSelected(false);
+        txtReferensi.setText("");
         cmbMetode.setSelectedIndex(0);
         spnJumlah.setValue(1);
         refreshKeranjang();
@@ -144,8 +169,10 @@ public class FormKasir extends javax.swing.JFrame {
         boolean tunai = "Tunai".equals(cmbMetode.getSelectedItem());
         txtBayar.setEnabled(tunai);
         chkLunas.setEnabled(!tunai);
+        txtReferensi.setEnabled(!tunai);
         if (tunai) {
             chkLunas.setSelected(false);
+            txtReferensi.setText("");
         } else {
             txtBayar.setText("");
         }
@@ -157,7 +184,7 @@ public class FormKasir extends javax.swing.JFrame {
         if ("Tunai".equals(metode)) {
             return new Tunai(Format.bacaAngka(txtBayar.getText()));
         }
-        return new NonTunai(metode, chkLunas.isSelected());
+        return new NonTunai(metode, chkLunas.isSelected(), txtReferensi.getText());
     }
 
     private void hitungKembalian() {
@@ -248,6 +275,77 @@ public class FormKasir extends javax.swing.JFrame {
         return riwayatTampil.get(baris);
     }
 
+    /** Bagian akhir tutup shift: daftar pengeluaran tambahan dari laci (misal beli plastik, galon). */
+    private void buatPanelPengeluaran() {
+        JPanel p = new JPanel(new java.awt.BorderLayout(4, 4));
+        p.setBorder(BorderFactory.createTitledBorder("Pengeluaran tambahan dari laci (dicatat sebelum tutup shift, menunggu persetujuan pemilik)"));
+        tblPengeluaran.setRowHeight(22);
+        tblPengeluaran.getColumnModel().getColumn(0).setMaxWidth(40);
+        JScrollPane gulir = new JScrollPane(tblPengeluaran);
+        gulir.setPreferredSize(new Dimension(600, 140));
+        p.add(gulir, java.awt.BorderLayout.CENTER);
+        JPanel tombol = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
+        btnTambahKeluar.addActionListener(e -> tambahPengeluaran());
+        btnHapusKeluar.addActionListener(e -> hapusPengeluaran());
+        tombol.add(btnTambahKeluar);
+        tombol.add(btnHapusKeluar);
+        p.add(tombol, java.awt.BorderLayout.SOUTH);
+        pnlTutupShift.add(p, java.awt.BorderLayout.CENTER);
+    }
+
+    private void tambahPengeluaran() {
+        String nominal = JOptionPane.showInputDialog(this, "Nominal pengeluaran (Rp):");
+        if (nominal == null) {
+            return;
+        }
+        String keperluan = JOptionPane.showInputDialog(this,
+                "Keperluan: untuk apa, jam berapa, dan siapa yang mengizinkan\n(contoh: Beli kantong plastik 14.00, izin Pak Budi)");
+        if (keperluan == null) {
+            return;
+        }
+        try {
+            pengeluaran.add(new PengeluaranKas(Format.bacaAngka(nominal), keperluan));
+            refreshTutupShift();
+            hitungSelisih();
+        } catch (NumberFormatException ex) {
+            pesan("Nominal tidak valid.");
+        } catch (KasirException ex) {
+            pesan(ex.getMessage());
+        }
+    }
+
+    private void hapusPengeluaran() {
+        int baris = tblPengeluaran.getSelectedRow();
+        if (baris < 0) {
+            pesan("Pilih pengeluaran yang mau dihapus.");
+            return;
+        }
+        pengeluaran.remove(baris);
+        refreshTutupShift();
+        hitungSelisih();
+    }
+
+    private void refreshPengeluaran() {
+        modelPengeluaran.setRowCount(0);
+        int no = 1;
+        for (PengeluaranKas k : daftarPengeluaran()) {
+            modelPengeluaran.addRow(new Object[]{no++, Format.rupiah(k.getNominal()), k.getKeperluan(),
+                (k.isPerluKlarifikasi() ? "Perlu klarifikasi; " : "") + "Menunggu persetujuan pemilik"});
+        }
+    }
+
+    private List<PengeluaranKas> daftarPengeluaran() {
+        return shift.isTerkunci() ? shift.getPengeluaran() : pengeluaran;
+    }
+
+    private long totalPengeluaran() {
+        long total = 0;
+        for (PengeluaranKas k : daftarPengeluaran()) {
+            total += k.getNominal();
+        }
+        return total;
+    }
+
     private void refreshTutupShift() {
         lblRekap.setText("<html>Modal awal: " + Format.rupiah(shift.getModalAwal())
                 + "<br>Tunai: " + Format.rupiah(shift.getTotalTunai())
@@ -255,6 +353,8 @@ public class FormKasir extends javax.swing.JFrame {
                 + " &nbsp; Transfer: " + Format.rupiah(shift.getTotalTransfer())
                 + "<br>Jumlah transaksi: " + shift.getJumlahTransaksi()
                 + "<br><b>Uang seharusnya di laci: " + Format.rupiah(shift.getUangSeharusnya()) + "</b>"
+                + (totalPengeluaran() > 0 ? "<br>Pengeluaran tambahan: " + Format.rupiah(totalPengeluaran())
+                        + " &nbsp; (uang seharusnya setelah pengeluaran: " + Format.rupiah(shift.getUangSeharusnya() - totalPengeluaran()) + ")" : "")
                 + (shift.isTerkunci() ? "<br><font color=red>SHIFT TERKUNCI (" + shift.getWaktuTutup().format(FMT_JAM) + ")</font>" : "")
                 + "</html>");
 
@@ -263,9 +363,12 @@ public class FormKasir extends javax.swing.JFrame {
         btnTutupShift.setEnabled(!kunci);
         btnShiftBaru.setEnabled(kunci);
         tab.setEnabledAt(0, !kunci);
+        btnTambahKeluar.setEnabled(!kunci);
+        btnHapusKeluar.setEnabled(!kunci);
+        refreshPengeluaran();
         if (kunci) {
             txtUangFisik.setText(Format.angka(shift.getUangFisik()));
-            tulisSelisih(shift.getSelisih());
+            tulisSelisih(shift.getSelisihSetelahPengeluaran());
         }
     }
 
@@ -279,7 +382,8 @@ public class FormKasir extends javax.swing.JFrame {
             return;
         }
         try {
-            tulisSelisih(shift.hitungSelisih(Format.bacaAngka(txtUangFisik.getText())));
+            // selisih dihitung setelah pengeluaran tambahan dari laci
+            tulisSelisih(shift.hitungSelisih(Format.bacaAngka(txtUangFisik.getText())) + totalPengeluaran());
         } catch (NumberFormatException ex) {
             lblSelisih.setText("tidak valid");
         }
@@ -342,6 +446,8 @@ public class FormKasir extends javax.swing.JFrame {
         jLabel4 = new javax.swing.JLabel();
         txtBayar = new javax.swing.JTextField();
         chkLunas = new javax.swing.JCheckBox();
+        lblReferensi = new javax.swing.JLabel();
+        txtReferensi = new javax.swing.JTextField();
         jLabel5 = new javax.swing.JLabel();
         lblKembalian = new javax.swing.JLabel();
         btnBayar = new javax.swing.JButton();
@@ -527,6 +633,12 @@ public class FormKasir extends javax.swing.JFrame {
 
         chkLunas.setText("Sudah lunas (bukti diterima)");
         pnlBayar.add(chkLunas);
+
+        lblReferensi.setText("No. referensi QRIS/transfer:");
+        pnlBayar.add(lblReferensi);
+
+        txtReferensi.setEnabled(false);
+        pnlBayar.add(txtReferensi);
 
         jLabel5.setText("Kembalian:");
         pnlBayar.add(jLabel5);
@@ -812,12 +924,14 @@ public class FormKasir extends javax.swing.JFrame {
             pesan("Uang fisik tidak valid.");
             return;
         }
-        if (JOptionPane.showConfirmDialog(this, "Tutup shift? Rekap tidak bisa diubah lagi.", "Tutup Shift",
+        String ringkas = pengeluaran.isEmpty() ? "" : "\nPengeluaran tambahan: " + pengeluaran.size() + " catatan, total "
+                + Format.rupiah(totalPengeluaran()) + " (menunggu persetujuan pemilik).";
+        if (JOptionPane.showConfirmDialog(this, "Tutup shift? Rekap tidak bisa diubah lagi." + ringkas, "Tutup Shift",
                 JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
             return;
         }
         try {
-            sistem.tutupShift(shift, fisik);
+            sistem.tutupShift(shift, fisik, new ArrayList<>(pengeluaran));
             refreshTutupShift();
         } catch (KasirException ex) {
             pesan(ex.getMessage());
@@ -873,6 +987,8 @@ public class FormKasir extends javax.swing.JFrame {
     private javax.swing.JButton btnTutupShift;
     private javax.swing.JButton btnUbah;
     private javax.swing.JCheckBox chkLunas;
+    private javax.swing.JLabel lblReferensi;
+    private javax.swing.JTextField txtReferensi;
     private javax.swing.JCheckBox chkResponHilang;
     private javax.swing.JComboBox<Model.Barang> cmbBarang;
     private javax.swing.JComboBox<String> cmbMetode;

@@ -53,6 +53,8 @@ public class Struk {
         sb.append(baris(p.getMetode(), Format.angka(p.getNominal())));
         if (p instanceof Tunai) {
             sb.append(baris("Kembali", Format.angka(p.getKembalian())));
+        } else if (p instanceof NonTunai nt) {
+            sb.append(baris("Ref", nt.getReferensi()));
         }
         sb.append(GARIS).append("\n");
         sb.append("  Terima kasih, selamat belanja\n");
