@@ -69,29 +69,39 @@ final class DialogRetur {
             f.add(g, BorderLayout.CENTER);
             f.add(Tampilan.label("Isi \"Jumlah Retur\" dan alasan untuk setiap barang yang dikembalikan (boleh lebih dari satu barang)."),
                     BorderLayout.SOUTH);
-            if (JOptionPane.showConfirmDialog(induk, f, "Retur Barang Pelanggan", JOptionPane.OK_CANCEL_OPTION,
-                    JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
-                return;
-            }
-            if (tb.isEditing()) {
-                tb.getCellEditor().stopCellEditing();
-            }
-            List<ItemRetur> item = new ArrayList<>();
-            for (int r = 0; r < m.getRowCount(); r++) {
-                String j = String.valueOf(m.getValueAt(r, 4)).trim();
-                if (j.isEmpty() || "0".equals(j)) {
-                    continue;
+            // Dialog dibuka lagi dengan isian yang sama bila ada kesalahan, supaya tidak perlu mengisi ulang.
+            while (true) {
+                if (JOptionPane.showConfirmDialog(induk, f, "Retur Barang Pelanggan", JOptionPane.OK_CANCEL_OPTION,
+                        JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+                    return;
                 }
-                String alasan = String.valueOf(m.getValueAt(r, 5)).trim();
-                if (alasan.isEmpty()) {
-                    throw new Model.KasirException("Tulis alasan retur untuk " + m.getValueAt(r, 1) + ".");
+                try {
+                    if (tb.isEditing()) {
+                        tb.getCellEditor().stopCellEditing();
+                    }
+                    List<ItemRetur> item = new ArrayList<>();
+                    for (int r = 0; r < m.getRowCount(); r++) {
+                        String j = String.valueOf(m.getValueAt(r, 4)).trim();
+                        if (j.isEmpty() || "0".equals(j)) {
+                            continue;
+                        }
+                        String alasan = String.valueOf(m.getValueAt(r, 5)).trim();
+                        if (alasan.isEmpty()) {
+                            throw new Model.KasirException("Tulis alasan retur untuk " + m.getValueAt(r, 1) + ".");
+                        }
+                        item.add(new ItemRetur((String) m.getValueAt(r, 0), Integer.parseInt(j), alasan, Boolean.TRUE.equals(m.getValueAt(r, 6))));
+                    }
+                    List<String> nomor = layanan.ajukanRetur(namaKasir, no.trim(),
+                            tindakan.getSelectedIndex() == 0 ? "uang_kembali" : "tukar_barang", item);
+                    JOptionPane.showMessageDialog(induk, "Retur diajukan: " + String.join(", ", nomor)
+                            + "\nStatus: menunggu persetujuan pemilik.", "Retur", JOptionPane.INFORMATION_MESSAGE);
+                    return;
+                } catch (NumberFormatException e) {
+                    JOptionPane.showMessageDialog(induk, "Jumlah retur harus angka bulat.", "Retur ditolak", JOptionPane.ERROR_MESSAGE);
+                } catch (Exception e) {
+                    JOptionPane.showMessageDialog(induk, e.getMessage(), "Retur ditolak", JOptionPane.ERROR_MESSAGE);
                 }
-                item.add(new ItemRetur((String) m.getValueAt(r, 0), Integer.parseInt(j), alasan, Boolean.TRUE.equals(m.getValueAt(r, 6))));
             }
-            List<String> nomor = layanan.ajukanRetur(namaKasir, no.trim(),
-                    tindakan.getSelectedIndex() == 0 ? "uang_kembali" : "tukar_barang", item);
-            JOptionPane.showMessageDialog(induk, "Retur diajukan: " + String.join(", ", nomor)
-                    + "\nStatus: menunggu persetujuan pemilik.", "Retur", JOptionPane.INFORMATION_MESSAGE);
         } catch (NumberFormatException e) {
             JOptionPane.showMessageDialog(induk, "Jumlah retur harus angka bulat.", "Retur ditolak", JOptionPane.ERROR_MESSAGE);
         } catch (Exception e) {

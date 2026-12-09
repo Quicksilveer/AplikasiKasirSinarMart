@@ -162,6 +162,8 @@ class PanelLaporan extends PanelBackOffice {
             w.println("Diskon;" + terakhir.diskon);
             w.println("HPP;" + terakhir.hpp);
             w.println("Laba kotor;" + terakhir.labaKotor);
+            w.println("Pengembalian retur;" + terakhir.pengembalianRetur);
+            w.println("Kerugian barang;" + terakhir.kerugian);
             for (Map.Entry<String, Long> e : terakhir.perMetode.entrySet()) {
                 w.println("Metode " + e.getKey() + ";" + e.getValue());
             }
@@ -170,10 +172,12 @@ class PanelLaporan extends PanelBackOffice {
             for (Map<String, Object> m : terakhir.labaPerBarang) {
                 w.println(m.get("kode") + ";" + m.get("nama") + ";" + m.get("terjual") + ";" + m.get("penjualan") + ";" + m.get("hpp") + ";" + m.get("laba"));
             }
-            Tampilan.info(this, "Laporan disimpan ke " + fc.getSelectedFile().getAbsolutePath());
         } catch (Exception e) {
             Tampilan.gagal(this, e);
+            return;
         }
+        // Pesan baru muncul setelah file ditutup, jadi isinya sudah lengkap tersimpan.
+        Tampilan.info(this, "Laporan disimpan ke " + fc.getSelectedFile().getAbsolutePath());
     }
 
     /** Grafik batang sederhana 5 produk terlaris. */

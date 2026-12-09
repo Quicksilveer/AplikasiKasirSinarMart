@@ -117,25 +117,34 @@ class PanelBarang extends PanelBackOffice {
         } else {
             f.add(new JLabel("Alasan perubahan")); f.add(alasan);
         }
-        if (JOptionPane.showConfirmDialog(this, f, baru ? "Tambah Barang" : "Ubah Barang " + m.get("kode"),
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
-            return;
-        }
-        coba(() -> {
-            long hb = Format.bacaAngka(beli.getText());
-            Long hj = pengguna.isPemilik() && !jual.getText().trim().isEmpty() ? Format.bacaAngka(jual.getText()) : null;
-            Integer sm = pengguna.isPemilik() ? Integer.valueOf(stokMin.getText().trim()) : null;
-            if (baru) {
-                layanan.tambahBarang(pengguna, kode.getText(), nama.getText(), kategori.getText(), satuan.getText(), hb, hj, sm,
-                        izin.isSelected(), Integer.parseInt(stokAwal.getText().trim()));
-                Tampilan.info(this, "Barang " + kode.getText().trim() + " tersimpan.");
-            } else {
-                layanan.ubahBarang(pengguna, (String) m.get("kode"), nama.getText(), kategori.getText(), satuan.getText(), hb, hj, sm,
-                        izin.isSelected(), alasan.getText().trim().isEmpty() ? null : alasan.getText().trim());
-                Tampilan.info(this, "Perubahan tersimpan. Harga baru hanya berlaku untuk transaksi berikutnya;\n"
-                        + "riwayat transaksi lama tetap memakai harga saat itu.");
+        // Form dibuka lagi dengan isian yang sama bila ada kesalahan, supaya tidak perlu mengetik ulang.
+        while (true) {
+            if (JOptionPane.showConfirmDialog(this, f, baru ? "Tambah Barang" : "Ubah Barang " + m.get("kode"),
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+                return;
             }
-        });
+            try {
+                long hb = Format.bacaAngka(beli.getText());
+                Long hj = pengguna.isPemilik() && !jual.getText().trim().isEmpty() ? Format.bacaAngka(jual.getText()) : null;
+                Integer sm = pengguna.isPemilik() ? Integer.valueOf(stokMin.getText().trim()) : null;
+                if (baru) {
+                    layanan.tambahBarang(pengguna, kode.getText(), nama.getText(), kategori.getText(), satuan.getText(), hb, hj, sm,
+                            izin.isSelected(), Integer.parseInt(stokAwal.getText().trim()));
+                    Tampilan.info(this, "Barang " + kode.getText().trim() + " tersimpan.");
+                } else {
+                    layanan.ubahBarang(pengguna, (String) m.get("kode"), nama.getText(), kategori.getText(), satuan.getText(), hb, hj, sm,
+                            izin.isSelected(), alasan.getText().trim().isEmpty() ? null : alasan.getText().trim());
+                    Tampilan.info(this, "Perubahan tersimpan. Harga baru hanya berlaku untuk transaksi berikutnya;\n"
+                            + "riwayat transaksi lama tetap memakai harga saat itu.");
+                }
+                muat();
+                return;
+            } catch (NumberFormatException e) {
+                Tampilan.gagal(this, new Model.KasirException("Harga, stok minimum, dan stok awal harus angka bulat positif."));
+            } catch (Exception e) {
+                Tampilan.gagal(this, e);
+            }
+        }
     }
 
     private void ubahStatus() {

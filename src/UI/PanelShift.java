@@ -45,7 +45,12 @@ class PanelShift extends PanelBackOffice {
                 BorderLayout.SOUTH);
         JScrollPane atas = new JScrollPane(tblShift);
         atas.setPreferredSize(new Dimension(800, 280));
-        add(new JSplitPane(JSplitPane.VERTICAL_SPLIT, atas, bawah), BorderLayout.CENTER);
+        atas.setMinimumSize(new Dimension(200, 150));
+        bawah.setPreferredSize(new Dimension(800, 200));
+        bawah.setMinimumSize(new Dimension(200, 120));
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, atas, bawah);
+        split.setResizeWeight(0.6);
+        add(split, BorderLayout.CENTER);
     }
 
     @Override

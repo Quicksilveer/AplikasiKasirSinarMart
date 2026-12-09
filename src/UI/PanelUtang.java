@@ -56,6 +56,10 @@ class PanelUtang extends PanelBackOffice {
             return;
         }
         Map<String, Object> m = data.get(b);
+        if (m.get("dibayar_pada") != null) {
+            Tampilan.info(this, "Utang faktur " + m.get("no_faktur") + " sudah lunas.");
+            return;
+        }
         if (JOptionPane.showConfirmDialog(this, "Tandai utang faktur " + m.get("no_faktur") + " (" + Tampilan.rp(m.get("nilai"))
                 + ") sebagai LUNAS?", "Pelunasan Utang", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
             coba(() -> layanan.lunasiUtang(pengguna, Tampilan.angka(m.get("id"))));

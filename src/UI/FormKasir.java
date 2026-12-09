@@ -320,6 +320,10 @@ public class FormKasir extends javax.swing.JFrame {
             pesan("Pilih pengeluaran yang mau dihapus.");
             return;
         }
+        if (JOptionPane.showConfirmDialog(this, "Hapus pengeluaran " + modelPengeluaran.getValueAt(baris, 1) + " - "
+                + modelPengeluaran.getValueAt(baris, 2) + "?", "Hapus Pengeluaran", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            return;
+        }
         pengeluaran.remove(baris);
         refreshTutupShift();
         hitungSelisih();

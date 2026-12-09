@@ -29,6 +29,8 @@ import java.util.Map;
  */
 public class LayananBackOffice {
     public static final String AKSES_DITOLAK = "Akses Ditolak: Anda tidak memiliki wewenang untuk membuka modul ini";
+    /** Pesan sama untuk nomor yang tidak ada maupun milik pemasok lain, agar keberadaan dokumen pemasok lain tidak bocor. */
+    public static final String DOKUMEN_DITOLAK = "Akses Ditolak: nomor PO/faktur tidak ditemukan atau bukan milik Anda.";
     public static final int BATAS_HARI_RETUR = 2;
     private static final DateTimeFormatter FMT_TGL = DateTimeFormatter.ofPattern("yyyyMMdd");
 
@@ -123,6 +125,10 @@ public class LayananBackOffice {
                 throw e;
             }
         } catch (SQLException e) {
+            if (e.getMessage() != null && e.getMessage().contains("ck_barang_harga")) {
+                throw new KasirException("Harga jual tidak boleh lebih rendah dari harga beli."
+                        + " Minta pemilik menyesuaikan harga jual terlebih dahulu.");
+            }
             throw new IOException("Database menolak: " + e.getMessage(), e);
         }
     }
@@ -282,10 +288,16 @@ public class LayananBackOffice {
             ubah(c, "UPDATE barang SET nama = ?, kategori = ?, satuan = ?, harga_beli = ?, harga_jual = ?, stok_minimum = ?,"
                     + " harga_di_bawah_beli_disetujui = ?, updated_at = NOW() WHERE kode = ?",
                     nama.trim(), kategori.trim(), satuan.trim(), hargaBeli, jual, stokMin, izin, kode);
-            catatJejak(c, p, "barang", "ubah",
-                    peta("kode", kode, "nama", lama.get("nama"), "harga_beli", lama.get("harga_beli"), "harga_jual", lama.get("harga_jual"),
-                            "stok_minimum", lama.get("stok_minimum")),
-                    peta("kode", kode, "nama", nama.trim(), "harga_beli", hargaBeli, "harga_jual", jual, "stok_minimum", stokMin), alasan);
+            // Perubahan harga sudah dicatat trigger tg_barang_au; di sini hanya data lain, agar tidak tercatat dua kali.
+            boolean dataLainBerubah = !nama.trim().equals(lama.get("nama")) || !kategori.trim().equals(lama.get("kategori"))
+                    || !satuan.trim().equals(lama.get("satuan")) || stokMin != angka(lama.get("stok_minimum"));
+            if (dataLainBerubah) {
+                catatJejak(c, p, "barang", "ubah",
+                        peta("kode", kode, "nama", lama.get("nama"), "kategori", lama.get("kategori"), "satuan", lama.get("satuan"),
+                                "stok_minimum", lama.get("stok_minimum")),
+                        peta("kode", kode, "nama", nama.trim(), "kategori", kategori.trim(), "satuan", satuan.trim(),
+                                "stok_minimum", stokMin), alasan);
+            }
             return null;
         });
     }
@@ -583,18 +595,18 @@ public class LayananBackOffice {
         Map<String, Object> po = baca(c -> satu(c, "SELECT id, pemasok_id FROM pesanan_pembelian WHERE no_po = ?", n));
         if (po != null) {
             if (angka(po.get("pemasok_id")) != p.getPemasokId()) {
-                throw new KasirException(AKSES_DITOLAK);
+                throw new KasirException(DOKUMEN_DITOLAK);
             }
             return detailPesanan(angka(po.get("id")));
         }
         Map<String, Object> pn = baca(c -> satu(c, "SELECT id, pemasok_id FROM penerimaan WHERE no_faktur = ?", n));
         if (pn != null) {
             if (angka(pn.get("pemasok_id")) != p.getPemasokId()) {
-                throw new KasirException(AKSES_DITOLAK);
+                throw new KasirException(DOKUMEN_DITOLAK);
             }
             return detailPenerimaan(angka(pn.get("id")));
         }
-        throw new KasirException("Nomor PO/faktur \"" + n + "\" tidak ditemukan.");
+        throw new KasirException(DOKUMEN_DITOLAK);
     }
 
     // ================= P5 retur =================

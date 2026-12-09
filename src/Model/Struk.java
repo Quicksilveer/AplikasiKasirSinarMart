@@ -27,6 +27,9 @@ public class Struk {
         StringBuilder sb = new StringBuilder();
         sb.append("        TOKO SINAR MART\n");
         sb.append("   Jl. Mawar No. 12, Kota Contoh\n");
+        if (cetakUlang) {
+            sb.append("     *** SALINAN / CETAK ULANG ***\n");
+        }
         sb.append(GARIS).append("\n");
         sb.append("No   : ").append(transaksi.getNomor()).append("\n");
         sb.append("Tgl  : ").append(transaksi.getWaktu().format(FMT_TGL)).append("\n");
